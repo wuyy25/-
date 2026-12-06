@@ -1,0 +1,859 @@
+\documentclass[10pt,a4paper,UTF8]{ctexart}
+
+\usepackage[left=1.80cm,right=1.65cm,top=1.65cm,bottom=1.55cm,headheight=14pt]{geometry}
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=blue,
+  pdftitle={数据库小作业巫钰莹},
+  pdfauthor={巫钰莹}
+}
+
+\definecolor{codebackground}{HTML}{F6F6F6}
+\definecolor{codecomment}{HTML}{6A737D}
+\definecolor{codestring}{HTML}{9A3E3E}
+\definecolor{codekeyword}{HTML}{1F4E79}
+
+\lstset{
+  language=SQL,
+  basicstyle=\ttfamily\fontsize{7.8pt}{9.6pt}\selectfont,
+  keywordstyle=\color{codekeyword}\bfseries,
+  commentstyle=\color{codecomment},
+  stringstyle=\color{codestring},
+  numbers=none,
+  frame=single,
+  rulecolor=\color{gray!30},
+  backgroundcolor=\color{codebackground},
+  framexleftmargin=0.35em,
+  framexrightmargin=0.35em,
+  xleftmargin=0.65em,
+  xrightmargin=0.65em,
+  breaklines=true,
+  breakatwhitespace=false,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  extendedchars=true,
+  aboveskip=0.7em,
+  belowskip=0.7em
+}
+
+\captionsetup{font=small,labelformat=empty}
+\setcounter{secnumdepth}{0}
+\setcounter{tocdepth}{2}
+\setlength{\parindent}{2em}
+\setlength{\parskip}{3pt}
+\linespread{1.25}
+\setlength{\emergencystretch}{2em}
+\sloppy
+
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+
+\ctexset{
+  section={
+    format=\centering\Large\bfseries,
+    beforeskip=8pt,
+    afterskip=7pt
+  },
+  subsection={
+    format=\large\bfseries,
+    beforeskip=9pt,
+    afterskip=4pt
+  }
+}
+
+\renewcommand{\contentsname}{目\hspace{1em}录}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[R]{\small 数据库实验}
+\renewcommand{\headrulewidth}{0.35pt}
+\fancyfoot[C]{\small\thepage}
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \fancyhead[R]{\small 数据库实验}
+  \renewcommand{\headrulewidth}{0.35pt}
+  \fancyfoot[C]{\small\thepage}
+}
+
+\begin{document}
+\pagenumbering{arabic}
+
+\begin{titlepage}
+\thispagestyle{empty}
+\vspace*{2.2cm}
+\begin{center}
+\includegraphics[width=13.9cm]{images/image1.png}
+
+\vspace{3.2cm}
+{\sffamily\bfseries\fontsize{24pt}{30pt}\selectfont 数据库原理与应用\par}
+\vspace{0.8cm}
+{\sffamily\bfseries\fontsize{19pt}{24pt}\selectfont 数据库实验\par}
+
+\vspace{2.2cm}
+\renewcommand{\arraystretch}{1.8}
+\begin{tabular}{>{\raggedleft\arraybackslash}p{3.1cm}p{7.2cm}}
+\sffamily 姓\hspace{1em}名： & 巫钰莹 \\
+\sffamily 学\hspace{1em}号： & 24358281 \\
+\sffamily 学\hspace{1em}院： & 网络空间安全学院 \\
+\sffamily 专\hspace{1em}业： & 网络空间安全 \\
+\end{tabular}
+\end{center}
+\end{titlepage}
+
+\newpage
+\tableofcontents
+\newpage
+
+\section{1 实验要求}\label{ux5b9eux9a8cux8981ux6c42}
+
+在 MySQL 中建立包含 8 张表的 TPCH 数据库，插入覆盖不同订单、供应关系和库存区间的测试数据，要求完成完整性约束验证、级联删除设计、分组统计、相关子查询和库存预警触发器。第 2、3、4、5、7、8 周各提交一道探索题。报告附有完整 SQL 和实际运行截图。
+
+\section{2 实验原理}\label{ux5b9eux9a8cux539fux7406}
+
+主键用于唯一识别记录。外键要求子表引用有效的父表键，因此应先建父表、先插入父表记录。删除存在引用的父表记录时，限制删除会拒绝操作，级联删除会尝试同时删除相应子记录。CHECK 约束在写入时验证价格和库存的取值范围。分组查询先按国家聚合，再用 HAVING 筛选统计结果。相关子查询按外层顾客所属国家计算平均账户余额。库存触发器逐行比较更新前后的库存，仅在从安全区跌入低库存区时写入预警。
+
+\section{3 实验设置}\label{ux5b9eux9a8cux8bbeux7f6e}
+
+实验环境为 Windows、MySQL Community Server 8.0.46 和 mysql 命令行客户端。
+
+数据库名为 TPCH，字符集为 utf8mb4，使用 InnoDB。测试数据按教学任务构造。按编号执行sql/01至sql/07，再运行各周脚本。任务 3、第 7 周的权限验证和第 8 周包含预期错误，可在 Navicat 中逐条验证，或在命令行执行对应文件时使用-\/-force。第 7 周须用审计账户重新连接验证。完整步骤见 README。
+
+\section{4 实验过程}\label{ux5b9eux9a8cux8fc7ux7a0b}
+
+\subsection{4.1 任务 1：建库建表}\label{ux4efbux52a1-1ux5efaux5e93ux5efaux8868}
+
+先创建字符集为 utf8mb4 的 TPCH 数据库，再按依赖关系建表。主键、外键均使用 CONSTRAINT 显式命名。Region 与 Part、Supplier 是后续表引用的基础；PartSupp 同时引用 Part 和 Supplier；Orders 引用 Customer；Lineitem 同时引用 Orders 和 PartSupp。
+
+建表顺序按依赖关系进行的原因：TPCH 数据库中的 8 张数据表之间存在外键依赖关系，因此建表时必须按照表之间的依赖关系安排顺序。在创建包含外键约束的表时，被引用的表必须事先存在，否则数据库无法建立外键关联，会导致建表失败。本实验按照由基础表到依赖表的顺序进行建表：首先创建 Region、Part 等基础表，然后创建 Nation、Supplier、Customer 等关联表，接着创建 PartSupp、Orders，最后创建 LineItem 表。这样可以确保所有外键引用的目标表均已存在，保证外键约束能够正确建立，同时维护数据库中数据的参照完整性。
+
+\begin{lstlisting}[language=SQL]
+CREATE DATABASE TPCH
+CHARACTER SET utf8mb4
+COLLATE utf8mb4_0900_ai_ci;
+USE TPCH;
+CREATE TABLE Region (
+regionkey INT NOT NULL,
+name CHAR(25) NOT NULL,
+comment VARCHAR(152),
+CONSTRAINT PK_Region PRIMARY KEY (regionkey)
+) ENGINE = InnoDB;
+CREATE TABLE Nation (
+nationkey INT NOT NULL,
+name CHAR(25) NOT NULL,
+regionkey INT NOT NULL,
+comment VARCHAR(152),
+CONSTRAINT PK_Nation PRIMARY KEY (nationkey),
+CONSTRAINT FK_Nation_Region
+FOREIGN KEY (regionkey) REFERENCES Region(regionkey)
+) ENGINE = InnoDB;
+CREATE TABLE Supplier (
+suppkey INT NOT NULL,
+name CHAR(25) NOT NULL,
+address VARCHAR(40),
+nationkey INT NOT NULL,
+phone CHAR(15),
+acctbal DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
+comment VARCHAR(101),
+CONSTRAINT PK_Supplier PRIMARY KEY (suppkey),
+CONSTRAINT FK_Supplier_Nation
+FOREIGN KEY (nationkey) REFERENCES Nation(nationkey)
+) ENGINE = InnoDB;
+CREATE TABLE Part (
+partkey INT NOT NULL,
+name VARCHAR(55) NOT NULL,
+mfgr CHAR(25),
+brand CHAR(10),
+type VARCHAR(25),
+size INT,
+container CHAR(10),
+retailprice DECIMAL(12, 2) NOT NULL,
+comment VARCHAR(23),
+CONSTRAINT PK_Part PRIMARY KEY (partkey),
+CONSTRAINT CK_Part_Price CHECK (retailprice > 0)
+) ENGINE = InnoDB;
+CREATE TABLE PartSupp (
+partkey INT NOT NULL,
+suppkey INT NOT NULL,
+availqty INT NOT NULL,
+supplycost DECIMAL(12, 2) NOT NULL,
+comment VARCHAR(199),
+CONSTRAINT PK_PartSupp PRIMARY KEY (partkey, suppkey),
+CONSTRAINT FK_PartSupp_Part
+FOREIGN KEY (partkey) REFERENCES Part(partkey),
+CONSTRAINT FK_PartSupp_Supplier
+FOREIGN KEY (suppkey) REFERENCES Supplier(suppkey),
+CONSTRAINT CK_PartSupp_AvailQty CHECK (availqty >= 0)
+) ENGINE = InnoDB;
+CREATE TABLE Customer (
+custkey INT NOT NULL,
+name VARCHAR(25) NOT NULL,
+address VARCHAR(40),
+nationkey INT NOT NULL,
+phone CHAR(15),
+acctbal DECIMAL(15, 2) NOT NULL,
+mktsegment CHAR(10),
+comment VARCHAR(117),
+CONSTRAINT PK_Customer PRIMARY KEY (custkey),
+CONSTRAINT FK_Customer_Nation
+FOREIGN KEY (nationkey) REFERENCES Nation(nationkey)
+) ENGINE = InnoDB;
+CREATE TABLE Orders (
+orderkey INT NOT NULL,
+custkey INT NOT NULL,
+orderstatus CHAR(1) NOT NULL,
+totalprice DECIMAL(12, 2) NOT NULL,
+orderdate DATE NOT NULL,
+orderpriority CHAR(15),
+clerk CHAR(15),
+shippriority INT,
+comment VARCHAR(79),
+CONSTRAINT PK_Orders PRIMARY KEY (orderkey),
+CONSTRAINT FK_Orders_Customer
+FOREIGN KEY (custkey) REFERENCES Customer(custkey)
+) ENGINE = InnoDB;
+CREATE TABLE Lineitem (
+orderkey INT NOT NULL,
+partkey INT NOT NULL,
+suppkey INT NOT NULL,
+linenumber INT NOT NULL,
+quantity DECIMAL(10, 2) NOT NULL,
+extendedprice DECIMAL(12, 2) NOT NULL,
+discount DECIMAL(10, 2),
+tax DECIMAL(10, 2),
+returnflag CHAR(1),
+linestatus CHAR(1),
+shipdate DATE,
+commitdate DATE,
+receiptdate DATE,
+shipinstruct CHAR(25),
+shipmode CHAR(10),
+comment VARCHAR(44),
+CONSTRAINT PK_Lineitem PRIMARY KEY (orderkey, linenumber),
+CONSTRAINT FK_Lineitem_Orders
+FOREIGN KEY (orderkey) REFERENCES Orders(orderkey),
+CONSTRAINT FK_Lineitem_PartSupp
+FOREIGN KEY (partkey, suppkey)
+REFERENCES PartSupp(partkey, suppkey)
+) ENGINE = InnoDB;
+SELECT VERSION() AS mysql_version,
+DATABASE() AS schema_name;
+SHOW TABLES;
+SELECT DEFAULT_CHARACTER_SET_NAME AS charset
+FROM INFORMATION_SCHEMA.SCHEMATA
+WHERE SCHEMA_NAME = DATABASE();
+\end{lstlisting}
+
+\begin{center}
+
+\includegraphics[width=.92\textwidth,height=.42\textheight,keepaspectratio]{\detokenize{images/image2.png}}\par\vspace{0.25em}
+
+\includegraphics[width=.92\textwidth,height=.42\textheight,keepaspectratio]{\detokenize{images/image3.png}}\par\vspace{0.25em}
+
+\includegraphics[width=.92\textwidth,height=.42\textheight,keepaspectratio]{\detokenize{images/image4.png}}\par\vspace{0.25em}
+
+\end{center}
+
+\begin{center}\small 图 1 MySQL 版本、TPCH 数据表与数据库字符集\end{center}
+
+\subsection{4.2 任务 2：插入测试数据}\label{ux4efbux52a1-2ux63d2ux5165ux6d4bux8bd5ux6570ux636e}
+
+本实验按照数据库表之间的外键依赖关系进行测试数据插入，遵循先插入被引用表、再插入引用表的原则，以保证数据的参照完整性。插入顺序为：
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\item
+  首先向 Region 表插入地区数据。该表为基础表，不依赖其他表。
+\item
+  向 Nation 表插入国家数据，其 regionkey 外键引用 Region 表。
+\item
+  分别向 Supplier 表和 Customer 表插入供应商和顾客数据，两张表的 nationkey 外键均引用 Nation 表。
+\item
+  向 Part 表插入零件数据，该表不依赖其他表。
+\item
+  向 PartSupp 表插入零件供应关系数据，其 partkey 和 suppkey 分别引用 Part 表和 Supplier 表。
+\item
+  向 Orders 表插入订单数据，其 custkey 外键引用 Customer 表。
+\item
+  最后向 LineItem 表插入订单明细数据，该表涉及 Orders、Part、Supplier 和 PartSupp 等多张表的外键关联，因此需要在相关数据全部插入后执行。
+\end{enumerate}
+
+通过上述顺序，可以避免因被引用记录不存在而导致的外键约束错误，保证各表之间的数据关联正确。此外，本实验构造了同一顾客拥有多笔订单、同一零件由多个供应商提供、零件可用数量小于 10，以及不同国家和地区的供应商与顾客等测试场景，为后续触发器测试和复杂 SQL 查询提供数据基础。
+
+\begin{lstlisting}[language=SQL]
+USE TPCH；
+START TRANSACTION;
+INSERT INTO Region (regionkey, name, comment) VALUES
+(1, 'ASIA', 'Asia region'),
+(2, 'EUROPE', 'Europe region'),
+(3, 'AMERICA','America region');
+INSERT INTO Nation (nationkey, name, regionkey, comment) VALUES
+(11, 'CHINA', 1, '国家位于亚洲'),
+(12, 'JAPAN', 1, '国家位于亚洲'),
+(21, 'GERMANY', 2, '国家位于欧洲'),
+(31, 'CANADA', 3, '国家位于美洲'),
+(32, 'BRAZIL', 3, '国家位于美洲');
+INSERT INTO Supplier
+(suppkey, name, address, nationkey, phone, acctbal, comment)
+VALUES
+(101, '金仓集团', '北京市海淀区', 11, '138-0011-0011', 1200.00, '中国供应商'),
+(102, '华为', '深圳市南山区', 11, '139-0012-0012', 1800.00, '中国供应商'),
+(103, 'SONY', '东京都港区', 12, '135-0013-0013', 900.00, '日本供应商'),
+(104, 'Rhein Parts', 'Berlin', 21, '030-0014-0014', 1500.00, '德国供应商'),
+(105, 'Maple Parts', 'Toronto', 31, '416-0015-0015', 1100.00, '加拿大供应商');
+INSERT INTO Part
+(partkey, name, mfgr, brand, type, size, container, retailprice, comment)
+VALUES
+(1, '精密轴承', 'MFGR#1', 'BRAND#11', 'BEARING', 12, 'BOX', 120.00, '常用零件'),
+(2, '工业齿轮', 'MFGR#1', 'BRAND#12', 'GEAR', 20, 'BOX', 240.00, '工业零件'),
+(3, '高压阀', 'MFGR#2', 'BRAND#21', 'VALVE', 28, 'CASE', 410.00, '高压设备'),
+(4, '温度传感器', 'MFGR#2', 'BRAND#22', 'SENSOR', 6, 'PACK', 360.00, '电子零件'),
+(5, '工业电机', 'MFGR#3', 'BRAND#31', 'MOTOR', 40, 'CASE', 680.00, '动力设备');
+INSERT INTO PartSupp
+(partkey, suppkey, availqty, supplycost, comment)
+VALUES
+(1, 101, 350, 80.00, '金仓集团供应精密轴承'),
+(1, 102, 50, 100.00, '华为供应精密轴承'),
+(2, 101, 240, 140.00, '金仓集团供应工业齿轮'),
+(2, 102, 60, 150.00, '华为供应工业齿轮'),
+(2, 103, 15, 250.00, 'SONY供应工业齿轮'),
+(3, 102, 30, 310.00, '华为供应高压阀'),
+(3, 103, 7, 330.00, 'SONY供应高压阀，低库存样本'),
+(3, 104, 600, 300.00, 'Rhein Parts供应高压阀'),
+(4, 104, 100, 255.00, 'Rhein Parts供应温度传感器'),
+(5, 105, 500, 540.00, 'Maple Parts供应工业电机');
+INSERT INTO Customer
+(custkey, name, address, nationkey, phone, acctbal, mktsegment, comment)
+VALUES
+(201, '李明', '上海市浦东新区', 11, '186-1111-2221', 12000.00, 'BUILDING', '中国顾客'),
+(202, '王芳', '广州市天河区', 11, '186-1111-2222', 4000.00, 'BUILDING', '中国顾客'),
+(203, '佐藤健','东京都新宿区', 12, '186-1111-2223', 9000.00, 'AUTOMOBILE', '日本顾客'),
+(204, '山田美','大阪市北区', 12, '186-1111-2224', 3000.00, 'AUTOMOBILE', '日本顾客'),
+(205, 'Meyer', 'Hamburg', 21, '186-1111-2225', 6000.00, 'MACHINERY', '德国顾客');
+INSERT INTO Orders
+(orderkey, custkey, orderstatus, totalprice, orderdate,
+orderpriority, clerk, shippriority, comment)
+VALUES
+(301, 201, 'O', 240.00, '2026-10-01', '1-URGENT', 'Clerk#01', 0, '李明第一笔订单'),
+(302, 201, 'F', 480.00, '2026-10-03', '3-MEDIUM', 'Clerk#01', 0, '李明第二笔订单'),
+(303, 202, 'O', 360.00, '2026-10-04', '2-HIGH', 'Clerk#02', 1, '王芳订单'),
+(304, 203, 'F', 410.00, '2026-10-05', '5-LOW', 'Clerk#03', 1, '佐藤健订单');
+INSERT INTO Lineitem
+(orderkey, partkey, suppkey, linenumber, quantity, extendedprice,
+discount, tax, returnflag, linestatus, shipdate, commitdate,
+receiptdate, shipinstruct, shipmode, comment)
+VALUES
+(301, 1, 101, 1, 2, 240.00, 0.00, 0.08, 'N', 'O',
+'2026-10-02', '2026-10-03', '2026-10-04', 'DELIVER IN PERSON', 'AIR', '轴承明细'),
+(302, 2, 101, 1, 2, 480.00, 0.00, 0.08, 'N', 'F',
+'2026-10-04', '2026-10-05', '2026-10-06', 'DELIVER IN PERSON', 'TRUCK', '齿轮明细'),
+(303, 4, 104, 1, 1, 360.00, 0.00, 0.08, 'N', 'O',
+'2026-10-05', '2026-10-06', '2026-10-07', 'TAKE BACK RETURN', 'MAIL', '传感器明细'),
+(304, 3, 103, 1, 1, 410.00, 0.00, 0.08, 'N', 'F',
+'2026-10-06', '2026-10-07', '2026-10-08', 'DELIVER IN PERSON', 'TRUCK', '阀门明细');
+COMMIT;
+SELECT 'Region' AS table_name, COUNT(*) AS row_count FROM Region
+UNION ALL SELECT 'Nation', COUNT(*) FROM Nation
+UNION ALL SELECT 'Supplier', COUNT(*) FROM Supplier
+UNION ALL SELECT 'Part', COUNT(*) FROM Part
+UNION ALL SELECT 'PartSupp', COUNT(*) FROM PartSupp
+UNION ALL SELECT 'Customer', COUNT(*) FROM Customer
+UNION ALL SELECT 'Orders', COUNT(*) FROM Orders
+UNION ALL SELECT 'Lineitem', COUNT(*) FROM Lineitem;
+SELECT partkey, suppkey, availqty, supplycost
+FROM PartSupp
+ORDER BY partkey, suppkey;
+\end{lstlisting}
+
+\begin{center}
+
+\includegraphics[width=.92\textwidth,height=.42\textheight,keepaspectratio]{\detokenize{images/image5.png}}\par\vspace{0.25em}
+
+\includegraphics[width=.92\textwidth,height=.42\textheight,keepaspectratio]{\detokenize{images/image6.png}}\par\vspace{0.25em}
+
+\end{center}
+
+\begin{center}\small 图 2 各表记录数与 PartSupp 初始库存\end{center}
+
+\subsection{4.3 任务 3：完整性约束冲突}\label{ux4efbux52a1-3ux5b8cux6574ux6027ux7ea6ux675fux51b2ux7a81}
+
+本实验通过故意执行违反数据库完整性约束的 INSERT 和 DELETE 语句，验证 TPCH 数据库中的主键约束、外键约束和检查约束是否能够正常发挥作用。
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\item
+  \textbf{主键冲突：} 向 Region 表插入已经存在的 regionkey，违反了主键的唯一性约束。主键不允许重复，因此数据库拒绝插入。
+\item
+  \textbf{外键冲突（插入）：} 向 Nation 表插入 Region 表中不存在的 regionkey，违反了外键约束。由于外键必须引用被引用表中已经存在的记录，因此数据库拒绝插入。
+\item
+  \textbf{外键冲突（删除）：} 删除 Region 表中已经被 Nation 表引用的记录，会导致 Nation 表中的外键失去对应的引用对象，破坏参照完整性。因此数据库拒绝删除。
+\item
+  \textbf{检查约束冲突：} 向 Part 表插入 retailprice 小于等于 0 的记录，以及向 PartSupp 表插入 availqty 小于 0 的记录，分别违反了 CK\_Part\_Price 和 CK\_PartSupp\_AvailQty 检查约束，因此数据库拒绝插入。
+\end{enumerate}
+
+通过以上实验，验证了数据库完整性约束能够有效限制不合法数据的插入和删除，保证数据库数据的正确性、一致性和完整性。
+
+\begin{lstlisting}[language=SQL]
+START TRANSACTION;
+INSERT INTO Region (regionkey, name)
+VALUES (1, 'DUPLICATE');
+INSERT INTO Nation (nationkey, name, regionkey)
+VALUES (99, 'BAD REGION', 999);
+INSERT INTO Region (regionkey, name)
+VALUES (90, 'DELETE TEST');
+INSERT INTO Nation (nationkey, name, regionkey)
+VALUES (90, 'DELETE CHILD', 90);
+DELETE FROM Region
+WHERE regionkey = 90;
+INSERT INTO Part (partkey, name, retailprice)
+VALUES (99, 'BAD PRICE', 0.00);
+INSERT INTO PartSupp (partkey, suppkey, availqty, supplycost)
+VALUES (5, 101, -1, 500.00);
+ROLLBACK;
+SELECT COUNT(*) AS region_90_after_rollback
+FROM Region
+WHERE regionkey = 90;
+\end{lstlisting}
+
+\begin{center}
+
+\includegraphics[width=.92\textwidth,height=.42\textheight,keepaspectratio]{\detokenize{images/image7.png}}\par\vspace{0.25em}
+
+\end{center}
+
+\begin{center}\small 图 3 任务 3 的五类完整性约束报错\end{center}
+
+\subsection{4.4 任务 4：级联删除设计}\label{ux4efbux52a1-4ux7ea7ux8054ux5220ux9664ux8bbeux8ba1}
+
+若要求删除地区时自动删除其下所有国家，可在 Nation 的 regionkey 外键后增加 ON DELETE CASCADE。当删除 Region 表中的某个地区记录时，数据库会自动查找 Nation 表中所有引用该地区的国家记录，并将这些国家记录一并删除。该操作能够避免删除父表记录时产生外键约束冲突，同时保证父表与子表之间的数据一致性。但级联删除可能导致多条关联数据被同时删除，因此执行前应确认删除范围，避免误删重要数据。
+
+例如，当执行 DELETE FROM Region WHERE regionkey = 1 时，数据库不仅会删除 Region 表中 regionkey 为 1 的地区记录，还会自动删除 Nation 表中所有 regionkey 为 1 的国家记录。
+
+\begin{lstlisting}[language=SQL]
+USE TPCH;
+CREATE TABLE Region_Cascade_Demo (
+regionkey INT NOT NULL,
+CONSTRAINT PK_Region_Cascade_Demo PRIMARY KEY (regionkey)
+) ENGINE = InnoDB;
+CREATE TABLE Nation_Cascade_Demo (
+nationkey INT NOT NULL,
+regionkey INT NOT NULL,
+CONSTRAINT PK_Nation_Cascade_Demo PRIMARY KEY (nationkey),
+CONSTRAINT FK_Nation_Cascade_Demo
+FOREIGN KEY (regionkey)
+REFERENCES Region_Cascade_Demo(regionkey)
+ON DELETE CASCADE
+) ENGINE = InnoDB;
+INSERT INTO Region_Cascade_Demo VALUES (901), (902);
+INSERT INTO Nation_Cascade_Demo VALUES (911, 901), (912, 901), (913, 902);
+SELECT 'before' AS phase, COUNT(*) AS linked_nations
+FROM Nation_Cascade_Demo
+WHERE regionkey = 901;
+DELETE FROM Region_Cascade_Demo
+WHERE regionkey = 901;
+SELECT 'after' AS phase, COUNT(*) AS linked_nations
+FROM Nation_Cascade_Demo
+WHERE regionkey = 901;
+SELECT nationkey, regionkey
+FROM Nation_Cascade_Demo
+ORDER BY nationkey;
+DROP TABLE Nation_Cascade_Demo;
+DROP TABLE Region_Cascade_Demo;
+\end{lstlisting}
+
+\begin{center}
+
+\includegraphics[width=.92\textwidth,height=.42\textheight,keepaspectratio]{\detokenize{images/image8.png}}\par\vspace{0.25em}
+
+\includegraphics[width=.92\textwidth,height=.42\textheight,keepaspectratio]{\detokenize{images/image9.png}}\par\vspace{0.25em}
+
+\includegraphics[width=.92\textwidth,height=.42\textheight,keepaspectratio]{\detokenize{images/image10.png}}\par\vspace{0.25em}
+
+\end{center}
+
+\begin{center}\small 图 4 级联删除前后的关联国家数量\end{center}
+
+\subsection{4.5 任务 5：聚合统计与分组查询}\label{ux4efbux52a1-5ux805aux5408ux7edfux8ba1ux4e0eux5206ux7ec4ux67e5ux8be2}
+
+查询以 Nation 为主表，通过 Supplier 和 PartSupp 逐层左连接。COUNT(DISTINCT) 用于避免多表连接造成的重复计数；SUM 统计总可用库存；ROUND(AVG(...), 2) 统一平均供应价的小数位。HAVING SUM(ps.availqty) \textgreater{} 500 在分组完成后过滤，CANADA 的总库存恰为 500，因此不会返回。
+
+\begin{lstlisting}[language=SQL]
+USE TPCH；
+SELECT
+n.name AS nation_name,
+COUNT(DISTINCT s.suppkey) AS supplier_count,
+COUNT(DISTINCT ps.partkey) AS supplied_part_count,
+SUM(ps.availqty) AS total_availqty,
+ROUND(AVG(ps.supplycost), 2) AS avg_supplycost
+FROM Nation AS n
+LEFT JOIN Supplier AS s
+ON s.nationkey = n.nationkey
+LEFT JOIN PartSupp AS ps
+ON ps.suppkey = s.suppkey
+GROUP BY n.nationkey, n.name
+HAVING SUM(ps.availqty) > 500
+ORDER BY total_availqty DESC, n.nationkey;
+\end{lstlisting}
+
+\begin{center}
+
+\includegraphics[width=.92\textwidth,height=.42\textheight,keepaspectratio]{\detokenize{images/image11.png}}\par\vspace{0.25em}
+
+\end{center}
+
+\begin{center}\small 图 5 按国家统计供应商数量、零件种类和库存\end{center}
+
+\subsection{4.6 任务 6：相关子查询与未下单顾客}\label{ux4efbux52a1-6ux76f8ux5173ux5b50ux67e5ux8be2ux4e0eux672aux4e0bux5355ux987eux5ba2}
+
+外层查询逐行处理 Customer，内层子查询使用 peer.nationkey = c.nationkey 引用外层当前顾客的国家编号，因此属于相关子查询。中国顾客平均余额为 8000，日本顾客平均余额为 6000，因此余额高于本国平均值的顾客是李明与佐藤健。
+
+使用 NOT EXISTS，逐位检查是否存在对应订单，只要不存在就保留该顾客。
+
+\begin{lstlisting}[language=SQL]
+SELECT
+c.name AS customer_name,
+n.name AS nation_name,
+c.acctbal
+FROM Customer AS c
+JOIN Nation AS n
+ON n.nationkey = c.nationkey
+WHERE c.acctbal > (
+SELECT AVG(peer.acctbal)
+FROM Customer AS peer
+WHERE peer.nationkey = c.nationkey
+)
+ORDER BY c.custkey;
+SELECT
+c.custkey,
+c.name AS customer_name,
+n.name AS nation_name
+FROM Customer AS c
+JOIN Nation AS n
+ON n.nationkey = c.nationkey
+WHERE NOT EXISTS (
+SELECT 1
+FROM Orders AS o
+WHERE o.custkey = c.custkey
+)
+ORDER BY c.custkey;
+\end{lstlisting}
+
+\begin{center}
+
+\includegraphics[width=.92\textwidth,height=.42\textheight,keepaspectratio]{\detokenize{images/image12.png}}\par\vspace{0.25em}
+
+\includegraphics[width=.92\textwidth,height=.42\textheight,keepaspectratio]{\detokenize{images/image13.png}}\par\vspace{0.25em}
+
+\end{center}
+
+\begin{center}\small 图 6 高于本国平均余额的顾客与从未下单的顾客\end{center}
+
+\subsection{4.7 任务 7：库存预警触发器}\label{ux4efbux52a1-7ux5e93ux5b58ux9884ux8b66ux89e6ux53d1ux5668}
+
+StockAlert\_Log 保存自增报警编号、零件编号、供应商编号和自动生成的报警时间。触发器为 AFTER UPDATE 行级触发器，条件 NEW.availqty \textless{} 10 AND OLD.availqty \textgreater= 10 只覆盖''从安全区进入预警区''的状态变化，因此 15 到 12 不会报警，7 到 6 也不会重复报警。
+
+\begin{lstlisting}[language=SQL]
+CREATE TABLE StockAlert_Log (
+alert_id INT NOT NULL AUTO_INCREMENT,
+partkey INT NOT NULL,
+suppkey INT NOT NULL,
+alert_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+CONSTRAINT PK_StockAlert_Log PRIMARY KEY (alert_id)
+) ENGINE = InnoDB;
+DROP TRIGGER IF EXISTS trg_partsupp_lowstock;
+DELIMITER $$
+CREATE TRIGGER trg_partsupp_lowstock
+AFTER UPDATE ON PartSupp
+FOR EACH ROW
+BEGIN
+IF NEW.availqty < 10 AND OLD.availqty >= 10 THEN
+INSERT INTO StockAlert_Log (partkey, suppkey)
+VALUES (NEW.partkey, NEW.suppkey);
+END IF;
+END$$
+DELIMITER ;
+START TRANSACTION;
+UPDATE PartSupp
+SET availqty = 5
+WHERE partkey = 1 AND suppkey = 102 AND availqty = 50;
+SELECT '50 -> 5，应触发' AS test_case,
+COUNT(*) AS alert_count
+FROM StockAlert_Log;
+UPDATE PartSupp
+SET availqty = 12
+WHERE partkey = 2 AND suppkey = 103 AND availqty = 15;
+SELECT '15 -> 12，不应触发' AS test_case,
+COUNT(*) AS alert_count
+FROM StockAlert_Log;
+UPDATE PartSupp
+SET availqty = 6
+WHERE partkey = 3 AND suppkey = 103 AND availqty = 7;
+SELECT '7 -> 6，不应重复触发' AS test_case,
+COUNT(*) AS alert_count
+FROM StockAlert_Log;
+SELECT alert_id, partkey, suppkey, alert_time
+FROM StockAlert_Log
+ORDER BY alert_id;
+ROLLBACK;
+SELECT '回滚后日志行数' AS test_case,
+COUNT(*) AS alert_count
+FROM StockAlert_Log;
+\end{lstlisting}
+
+\begin{center}
+
+\includegraphics[width=.92\textwidth,height=.42\textheight,keepaspectratio]{\detokenize{images/image14.png}}\par\vspace{0.25em}
+
+\includegraphics[width=.92\textwidth,height=.42\textheight,keepaspectratio]{\detokenize{images/image15.png}}\par\vspace{0.25em}
+
+\includegraphics[width=.92\textwidth,height=.42\textheight,keepaspectratio]{\detokenize{images/image16.png}}\par\vspace{0.25em}
+
+\includegraphics[width=.92\textwidth,height=.42\textheight,keepaspectratio]{\detokenize{images/image17.png}}\par\vspace{0.25em}
+
+\includegraphics[width=.92\textwidth,height=.42\textheight,keepaspectratio]{\detokenize{images/image18.png}}\par\vspace{0.25em}
+
+\end{center}
+
+\begin{center}\small 图 7 库存阈值跨越测试与 StockAlert\_Log 记录\end{center}
+
+\section{5 探索实验}\label{ux63a2ux7d22ux5b9eux9a8c}
+
+\subsection{5.1 第 2 周第 3 题}\label{ux7b2c-2-ux5468ux7b2c-3-ux9898}
+
+本实验按 Customer、Orders、Lineitem 的顺序插入一条完整购买流程。Lineitem 同时引用订单与PartSupp 中的零件-供应商组合，查询使用三表连接验证顾客、订单和明细能够正确关联。
+
+\begin{lstlisting}[language=SQL]
+USE TPCH;
+START TRANSACTION;
+INSERT INTO Region (regionkey, name, comment)
+VALUES (900, 'TEST_REGION', '测试地区');
+INSERT INTO Nation (nationkey, name, regionkey, comment)
+VALUES (990, 'TEST_NATION', 900, '测试国家');
+INSERT INTO Supplier
+(suppkey, name, address, nationkey, phone, acctbal, comment)
+VALUES
+(9101, '测试供应商', '测试地址', 990, '138-0000-0000', 1000.00, '测试数据');
+INSERT INTO Part
+(partkey, name, mfgr, brand, type, size, container, retailprice, comment)
+VALUES
+(9101, '测试零件', 'TEST_MFGR', 'TEST_BRAND', 'TEST_TYPE', 10, 'BOX', 100.00, '测试数据');
+INSERT INTO PartSupp
+(partkey, suppkey, availqty, supplycost, comment)
+VALUES
+(9101, 9101, 100, 80.00, '测试供应关系');
+INSERT INTO Customer
+(custkey, name, address, nationkey, phone, acctbal, mktsegment, comment)
+VALUES
+(9201, '测试顾客', '测试地址', 990, '139-0000-0000', 5000.00, 'BUILDING', '测试顾客');
+INSERT INTO Orders
+(orderkey, custkey, orderstatus, totalprice, orderdate,
+orderpriority, clerk, shippriority, comment)
+VALUES
+(9301, 9201, 'O', 100.00, CURDATE(),
+'1-URGENT', 'Clerk#01', 0, '测试订单');
+INSERT INTO Lineitem
+(orderkey, partkey, suppkey, linenumber, quantity, extendedprice,
+discount, tax, returnflag, linestatus, shipdate, commitdate,
+receiptdate, shipinstruct, shipmode, comment)
+VALUES
+(9301, 9101, 9101, 1, 1, 100.00,
+0.00, 0.00, 'N', 'O', CURDATE(), CURDATE(),
+CURDATE(), 'DELIVER IN PERSON', 'MAIL', '测试明细');
+COMMIT;
+SELECT
+c.custkey,
+c.name AS customer_name,
+o.orderkey,
+o.totalprice,
+l.linenumber,
+l.partkey,
+l.suppkey,
+l.quantity,
+l.extendedprice
+FROM Customer AS c
+JOIN Orders AS o ON o.custkey = c.custkey
+JOIN Lineitem AS l ON l.orderkey = o.orderkey
+WHERE c.custkey = 9201;
+\end{lstlisting}
+
+\begin{center}
+
+\includegraphics[width=.92\textwidth,height=.42\textheight,keepaspectratio]{\detokenize{images/image19.png}}\par\vspace{0.25em}
+
+\end{center}
+
+\begin{center}\small 图 8 第 2 周探索题\end{center}
+
+\subsection{5.2 第 3 周第 6 题}\label{ux7b2c-3-ux5468ux7b2c-6-ux9898}
+
+查询通过 Supplier、PartSupp、Part 三表连接，将供应商名称''华为''对应到零件主键，再返回零件名称与品牌。DISTINCT 防止同一零件因多条供应记录重复显示。
+
+\begin{lstlisting}[language=SQL]
+SELECT DISTINCT
+p.name AS part_name,
+p.brand
+FROM Supplier AS s
+JOIN PartSupp AS ps
+ON ps.suppkey = s.suppkey
+JOIN Part AS p
+ON p.partkey = ps.partkey
+WHERE s.name = '华为'
+ORDER BY p.name, p.brand;
+\end{lstlisting}
+
+\begin{center}
+
+\includegraphics[width=.92\textwidth,height=.42\textheight,keepaspectratio]{\detokenize{images/image20.png}}\par\vspace{0.25em}
+
+\end{center}
+
+\begin{center}\small 图 9 第 3 周探索题\end{center}
+
+\subsection{5.3 第 4 周第 3 题}\label{ux7b2c-4-ux5468ux7b2c-3-ux9898}
+
+派生表 totals 先在 Orders 中按 custkey 分组，使用 COUNT(*) 计算每位顾客的订单数；外层查询再连接 Customer，并通过 WHERE totals.order\_count \textgreater{} 1 筛选多单顾客。
+
+\begin{lstlisting}[language=SQL]
+SELECT
+c.name AS customer_name,
+totals.order_count
+FROM Customer AS c
+JOIN (
+SELECT custkey, COUNT(*) AS order_count
+FROM Orders
+GROUP BY custkey
+) AS totals
+ON totals.custkey = c.custkey
+WHERE totals.order_count > 1
+ORDER BY totals.order_count DESC, c.custkey;
+\end{lstlisting}
+
+\begin{center}
+
+\includegraphics[width=.92\textwidth,height=.42\textheight,keepaspectratio]{\detokenize{images/image21.png}}\par\vspace{0.25em}
+
+\end{center}
+
+\begin{center}\small 图 10 第 4 周探索题\end{center}
+
+\subsection{5.4 第 5 周第 1 题}\label{ux7b2c-5-ux5468ux7b2c-1-ux9898}
+
+视图 V\_Asia\_Customers 将 Customer、Nation、Region 连接，并把筛选条件固定为 Region.name=\textquotesingle ASIA\textquotesingle。创建后可以像查询普通表一样查询视图；完成截图后可删除视图，基表数据不受影响。
+
+\begin{lstlisting}[language=SQL]
+CREATE OR REPLACE VIEW V_Asia_Customers AS
+SELECT
+c.custkey,
+c.name,
+c.address,
+c.nationkey,
+c.phone,
+c.acctbal,
+c.mktsegment,
+c.comment
+FROM Customer AS c
+JOIN Nation AS n
+ON n.nationkey = c.nationkey
+JOIN Region AS r
+ON r.regionkey = n.regionkey
+WHERE r.name = 'ASIA';
+SELECT custkey, name, address, acctbal
+FROM V_Asia_Customers
+ORDER BY custkey;
+\end{lstlisting}
+
+\begin{center}
+
+\includegraphics[width=.92\textwidth,height=.42\textheight,keepaspectratio]{\detokenize{images/image22.png}}\par\vspace{0.25em}
+
+\end{center}
+
+\begin{center}\small 图 11 第 5 周探索题\end{center}
+
+\subsection{5.5 第 7 周第 3 题}\label{ux7b2c-7-ux5468ux7b2c-3-ux9898}
+
+auditor 角色仅拥有 TPCH.* 的 SELECT 权限。audit\_user 被授予该角色并设为默认角色。建立用户后必须重新用 audit\_user 连接；只有在新会话中 CURRENT\_USER() 与 CURRENT\_ROLE() 才能反映审计账户及角色。SELECT 应成功，UPDATE 应返回 1142。
+
+\begin{lstlisting}[language=SQL]
+DROP USER IF EXISTS 'audit_user'@'localhost';
+DROP ROLE IF EXISTS 'auditor'@'localhost';
+CREATE ROLE 'auditor'@'localhost';
+GRANT SELECT ON TPCH.* TO 'auditor'@'localhost';
+CREATE USER 'audit_user'@'localhost'
+IDENTIFIED BY 'Audit@2026';
+GRANT 'auditor'@'localhost' TO 'audit_user'@'localhost';
+SET DEFAULT ROLE 'auditor'@'localhost' TO 'audit_user'@'localhost';
+SHOW GRANTS FOR 'audit_user'@'localhost';
+SELECT
+CURRENT_USER() AS current_account,
+CURRENT_ROLE() AS active_role;
+-- 应成功：auditor 角色具有 TPCH.* 的 SELECT 权限。
+SELECT regionkey, name
+FROM TPCH.Region
+WHERE regionkey = 1;
+-- 应失败：auditor 角色没有 UPDATE 权限，预期 ERROR 1142。
+UPDATE TPCH.Region
+SET name = 'DENIED'
+WHERE regionkey = 1;
+\end{lstlisting}
+
+\begin{center}
+
+\includegraphics[width=.92\textwidth,height=.42\textheight,keepaspectratio]{\detokenize{images/image23.png}}\par\vspace{0.25em}
+
+\includegraphics[width=.92\textwidth,height=.42\textheight,keepaspectratio]{\detokenize{images/image24.png}}\par\vspace{0.25em}
+
+\includegraphics[width=.92\textwidth,height=.42\textheight,keepaspectratio]{\detokenize{images/image25.png}}\par\vspace{0.25em}
+
+\end{center}
+
+\begin{center}\small 图 12 第 7 周探索题：审计角色的只读权限验证\end{center}
+
+\subsection{5.6 第 8 周第 2 题}\label{ux7b2c-8-ux5468ux7b2c-2-ux9898}
+
+本实验在临时表上建立主键，先插入合法记录，再分别写入重复主键和 NULL 主键。重复值破坏唯一性，返回 1062；NULL 值破坏主键的非空要求，返回 1048。两次失败后，原有合法记录仍应保留，说明失败语句没有改变表中原有数据。
+
+\begin{lstlisting}[language=SQL]
+SET @prior_sql_mode = @@SESSION.sql_mode;
+SET SESSION sql_mode = 'STRICT_TRANS_TABLES';
+DROP TEMPORARY TABLE IF EXISTS Entity_Integrity_Demo;
+CREATE TEMPORARY TABLE Entity_Integrity_Demo (
+id INT NOT NULL,
+label VARCHAR(24) NOT NULL,
+CONSTRAINT PK_Entity_Integrity_Demo PRIMARY KEY (id)
+) ENGINE = InnoDB;
+INSERT INTO Entity_Integrity_Demo (id, label)
+VALUES (1, 'existing');
+-- 重复主键，预期 ERROR 1062。
+INSERT INTO Entity_Integrity_Demo (id, label)
+VALUES (1, 'duplicate');
+-- 主键列写入 NULL，预期 ERROR 1048。
+INSERT INTO Entity_Integrity_Demo (id, label)
+VALUES (NULL, 'null key');
+-- 原有合法记录仍应保留。
+SELECT id, label
+FROM Entity_Integrity_Demo
+ORDER BY id;
+DROP TEMPORARY TABLE IF EXISTS Entity_Integrity_Demo;
+SET SESSION sql_mode = @prior_sql_mode;
+\end{lstlisting}
+
+\begin{center}
+
+\includegraphics[width=.92\textwidth,height=.42\textheight,keepaspectratio]{\detokenize{images/image26.png}}\par\vspace{0.25em}
+
+\end{center}
+
+\begin{center}\small 图 13 第 8 周探索题\end{center}
+
+\end{document}
